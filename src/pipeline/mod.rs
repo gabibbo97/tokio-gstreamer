@@ -39,7 +39,18 @@ impl AsyncGStreamerPipeline {
         let pipeline = gst::parse::launch(launch_string.as_ref())?
             .downcast::<gst::Pipeline>()
             .expect("Expected a pipeline");
-        Ok(Self { pipeline, addons: RwLock::new(HashMap::new())})
+        Self::from_gst_pipeline(pipeline).await
+    }
+
+    /// Create a new pipeline from a gst::Pipeline
+    pub async fn from_gst_pipeline(
+        pipeline: gst::Pipeline,
+    ) -> Result<Self, AsyncGStreamerError> {
+        init_gstreamer().await?;
+        Ok(Self {
+            pipeline,
+            addons: RwLock::new(HashMap::new())
+        })
     }
 
     /// Add an addon to the pipeline
@@ -70,6 +81,7 @@ impl AsyncGStreamerPipeline {
 // Getters
 //
 impl AsyncGStreamerPipeline {
+
     /// Get a reference to the underlying GStreamer pipeline
     pub const fn gst_pipeline(&self) -> &gst::Pipeline {
         &self.pipeline
@@ -242,6 +254,33 @@ impl AsyncGStreamerPipeline {
         self.send_event(gst::event::Eos::new())
     }
 
+    /// Send a Flush Start event to the pipeline
+    pub fn send_flush_start(&self) -> bool {
+        self.send_event(gst::event::FlushStart::new())
+    }
+
+    /// Send a Flush Stop event to the pipeline
+    pub fn send_flush_stop(&self) -> bool {
+        self.send_event(gst::event::FlushStop::new(false))
+    }
+
+    /// Set the pipeline to Paused state
+    pub fn set_pipeline_paused(&self) -> Result<(), AsyncGStreamerError> {
+        self.gst_pipeline().set_state(gst::State::Paused)?;
+        Ok(())
+    }
+
+    /// Set the pipeline to Ready state
+    pub fn set_pipeline_ready(&self) -> Result<(), AsyncGStreamerError> {
+        self.gst_pipeline().set_state(gst::State::Ready)?;
+        Ok(())
+    }
+
+    /// Set the pipeline to Playing state
+    pub fn set_pipeline_playing(&self) -> Result<(), AsyncGStreamerError> {
+        self.gst_pipeline().set_state(gst::State::Playing)?;
+        Ok(())
+    }
 }
 //
 // Utilities
@@ -354,7 +393,6 @@ impl AsyncGStreamerPipeline {
 
     /// Get dot representation of the pipeline
     pub async fn to_dot_string(&self) -> Result<String, AsyncGStreamerError> {
-        init_gstreamer().await?;
         let dot = self.gst_pipeline().debug_to_dot_data(gst::DebugGraphDetails::all());
         Ok(dot.to_string())
     }
@@ -366,10 +404,5 @@ impl Drop for AsyncGStreamerPipeline {
     fn drop(&mut self) {
         // ensure the pipeline is stopped
         let _ = self.gst_pipeline().set_state(gst::State::Null);
-    }
-}
-impl From<gst::Pipeline> for AsyncGStreamerPipeline {
-    fn from(pipeline: gst::Pipeline) -> Self {
-        Self { pipeline, addons: RwLock::new(HashMap::new()) }
     }
 }

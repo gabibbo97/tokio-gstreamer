@@ -69,10 +69,11 @@ impl AppSinkAddon {
 
     /// Get one Data event
     pub async fn get_data_event(&self) -> AppSinkAddonEventData {
-        let mut data_stream = self.get_data_events_stream();
+        let mut data_stream = self.get_data_events_stream()
+            .filter(|event| !event.flags.contains(gst::BufferFlags::CORRUPTED | gst::BufferFlags::DISCONT | gst::BufferFlags::DELTA_UNIT));
         data_stream.next().await.expect("Data stream should be infinite")
     }
-        
+
 }
 #[async_trait::async_trait]
 impl AsyncGStreamerPipelineAddon for AppSinkAddon {
